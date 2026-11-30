@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import AdminDashboard, { type AdminAlbumItem } from "@/components/AdminDashboard";
-import { isAdminAuthenticated } from "@/lib/crypto";
+import SystemPinForm from "@/components/SystemPinForm";
+import { isAdminAuthenticated, isSystemAdminAuthenticated } from "@/lib/crypto";
 import { getAllowedLineGroupIds, getAppUrl } from "@/lib/env";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -15,6 +16,10 @@ export default async function AdminPage(props: {
   await connection();
   if (!(await isAdminAuthenticated())) {
     redirect("/login");
+  }
+
+  if (!(await isSystemAdminAuthenticated())) {
+    return <SystemPinForm />;
   }
 
   const searchParams = await props.searchParams;

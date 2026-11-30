@@ -1,14 +1,14 @@
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/crypto";
+import { isSystemAdminAuthenticated } from "@/lib/crypto";
 import { getAppUrl } from "@/lib/env";
 import { handleGoogleOAuthCallback } from "@/lib/google-drive";
 
 export async function GET(request: NextRequest) {
   const appUrl = getAppUrl();
 
-  if (!(await isAdminAuthenticated())) {
-    return NextResponse.redirect(`${appUrl}/login`);
+  if (!(await isSystemAdminAuthenticated())) {
+    return NextResponse.redirect(`${appUrl}/admin`);
   }
 
   const code = request.nextUrl.searchParams.get("code");

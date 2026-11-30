@@ -1,12 +1,12 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
-import { isAdminAuthenticated } from "@/lib/crypto";
+import { isSystemAdminAuthenticated } from "@/lib/crypto";
 import { getAppUrl } from "@/lib/env";
 import { getGoogleAuthUrl } from "@/lib/google-drive";
 
 export async function GET() {
-  if (!(await isAdminAuthenticated())) {
-    return NextResponse.redirect(`${getAppUrl()}/login`);
+  if (!(await isSystemAdminAuthenticated())) {
+    return NextResponse.redirect(`${getAppUrl()}/admin`);
   }
 
   const state = crypto.randomBytes(16).toString("base64url");
