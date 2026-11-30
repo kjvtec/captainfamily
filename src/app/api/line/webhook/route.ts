@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import type { webhook } from "@line/bot-sdk";
 import { NextResponse } from "next/server";
 import { getOrCreateActiveAlbumForGroup, insertMediaItem } from "@/lib/album-service";
@@ -9,7 +10,16 @@ import {
   replyNewAlbumMessage,
   verifyLineSignature,
 } from "@/lib/line";
+import { detectPaymentSlip } from "@/lib/media-filter";
 import { getSupabaseAdmin } from "@/lib/supabase";
+
+async function streamToBuffer(stream: Readable): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
 
 export const maxDuration = 60;
 
@@ -91,9 +101,22 @@ export async function POST(request: Request) {
     }
 
     try {
-      const album = await getOrCreateActiveAlbumForGroup(groupId);
       const { stream, mimeType, extension } = await getLineContentStream(msg.id);
+      let uploadBody: Readable = stream;
 
+      if (msg.type === "image") {
+        const buffer = await streamToBuffer(stream);
+        const filterResult = await detectPaymentSlip(buffer, mimeType);
+        if (filterResult.isSlip) {
+          console.info(
+            `[LINE Webhook] Skipped payment slip (${filterResult.reason}) for message ${msg.id}`
+          );
+          continue;
+        }
+        uploadBody = Readable.from(buffer);
+      }
+
+      const album = await getOrCreateActiveAlbumForGroup(groupId);
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
       const fileName = `${msg.type}_${timestamp}_${msg.id.slice(-6)}.${extension}`;
 
@@ -101,7 +124,7 @@ export async function POST(request: Request) {
         folderId: album.driveFolderId,
         fileName,
         mimeType,
-        body: stream,
+        body: uploadBody,
       });
 
       await insertMediaItem({
