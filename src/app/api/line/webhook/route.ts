@@ -3,7 +3,11 @@ import type { webhook } from "@line/bot-sdk";
 import { NextResponse } from "next/server";
 import { getOrCreateActiveAlbumForGroup, insertMediaItem } from "@/lib/album-service";
 import { getAllowedLineGroupIds, getAppUrl } from "@/lib/env";
-import { renameDriveFileOrFolder, uploadStreamToDrive } from "@/lib/google-drive";
+import {
+  ensureDocumentDateFolder,
+  renameDriveFileOrFolder,
+  uploadStreamToDrive,
+} from "@/lib/google-drive";
 import {
   getLineClients,
   getLineContentStream,
@@ -12,6 +16,25 @@ import {
 } from "@/lib/line";
 import { detectPaymentSlip } from "@/lib/media-filter";
 import { getSupabaseAdmin } from "@/lib/supabase";
+
+const ALLOWED_DOC_EXTENSIONS = new Set([".pdf", ".xls", ".xlsx", ".xlsm", ".csv"]);
+
+function isAllowedDocumentFile(fileName: string): boolean {
+  const lower = fileName.trim().toLowerCase();
+  for (const ext of ALLOWED_DOC_EXTENSIONS) {
+    if (lower.endsWith(ext)) return true;
+  }
+  return false;
+}
+
+function getBangkokDateFolderName(date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
 
 async function streamToBuffer(stream: Readable): Promise<Buffer> {
   const chunks: Buffer[] = [];
@@ -91,6 +114,31 @@ export async function POST(request: Request) {
           }
         } catch (err) {
           console.error("[LINE Webhook] Error renaming album:", err);
+        }
+      }
+      continue;
+    }
+
+    // Silent upload for PDF / Excel files into `ไฟล์เอกสาร/<YYYY-MM-DD>/` (no reply popup)
+    if (msg.type === "file") {
+      if (isAllowedDocumentFile(msg.fileName)) {
+        try {
+          const dateFolder = getBangkokDateFolderName();
+          const [folderId, { stream, mimeType }] = await Promise.all([
+            ensureDocumentDateFolder(dateFolder),
+            getLineContentStream(msg.id),
+          ]);
+          await uploadStreamToDrive({
+            folderId,
+            fileName: msg.fileName,
+            mimeType,
+            body: stream,
+          });
+          console.info(
+            `[LINE Webhook] Saved document "${msg.fileName}" to ไฟล์เอกสาร/${dateFolder}`
+          );
+        } catch (err) {
+          console.error("[LINE Webhook] Error saving document:", err);
         }
       }
       continue;

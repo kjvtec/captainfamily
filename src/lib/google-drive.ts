@@ -21,9 +21,11 @@ const THUMB_CACHE_TTL_MS = 10 * 60 * 1000;
 
 let cachedDriveAuth: CachedDriveAuth | null = null;
 const thumbnailUrlCache = new Map<string, { url: string; expiresAt: number }>();
+const folderIdCache = new Map<string, string>();
 
 export function invalidateDriveAuthCache() {
   cachedDriveAuth = null;
+  folderIdCache.clear();
 }
 
 function createOAuthClient() {
@@ -172,6 +174,49 @@ export async function createDriveAlbumFolder(title: string): Promise<string> {
     throw new Error("Google Drive did not return folder ID");
   }
   return res.data.id;
+}
+
+export async function findOrCreateDriveSubfolder(
+  parentId: string,
+  name: string
+): Promise<string> {
+  const cacheKey = `${parentId}:${name}`;
+  const cached = folderIdCache.get(cacheKey);
+  if (cached) return cached;
+
+  const { drive } = await getAuthorizedDrive();
+  const escapedName = name.replace(/'/g, "\\'");
+  const existing = await drive.files.list({
+    q: `name = '${escapedName}' and '${parentId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+    fields: "files(id)",
+    pageSize: 1,
+  });
+
+  let folderId = existing.data.files?.[0]?.id;
+  if (!folderId) {
+    const created = await drive.files.create({
+      requestBody: {
+        name,
+        mimeType: "application/vnd.google-apps.folder",
+        parents: [parentId],
+      },
+      fields: "id",
+    });
+    folderId = created.data.id || undefined;
+  }
+
+  if (!folderId) {
+    throw new Error(`Failed to create Drive subfolder: ${name}`);
+  }
+
+  folderIdCache.set(cacheKey, folderId);
+  return folderId;
+}
+
+export async function ensureDocumentDateFolder(dateStr: string): Promise<string> {
+  const { rootFolderId } = await getAuthorizedDrive();
+  const docsRootId = await findOrCreateDriveSubfolder(rootFolderId, "ไฟล์เอกสาร");
+  return findOrCreateDriveSubfolder(docsRootId, dateStr);
 }
 
 export async function renameDriveFileOrFolder(fileId: string, newName: string): Promise<void> {
