@@ -1,68 +1,130 @@
-import Image from "next/image";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { FolderHeart, Images, Settings, Share2 } from "lucide-react";
+import { isAdminAuthenticated } from "@/lib/crypto";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
-export default function Home() {
+export const instant = false;
+
+export default async function HomePage() {
+  await connection();
+  if (!(await isAdminAuthenticated())) {
+    redirect("/login");
+  }
+
+  const supabase = getSupabaseAdmin();
+  const { data: albums } = await supabase
+    .from("albums")
+    .select("id, title, share_token, is_share_enabled, cover_media_id, created_at, media_items(count)")
+    .order("created_at", { ascending: false });
+
+  const albumList = albums || [];
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <div className="min-h-screen bg-slate-50">
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-white">
+              <FolderHeart className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-slate-900">คลังรูปครอบครัว</h1>
+              <p className="text-xs text-slate-500">อัลบั้มทั้งหมดจากกลุ่ม LINE และ Google Drive</p>
+            </div>
+          </div>
+
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100"
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <Settings className="h-4 w-4" />
+            จัดการระบบ
+          </Link>
         </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        {albumList.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+            <p className="text-slate-600">ยังไม่มีอัลบั้มในระบบ</p>
+            <p className="mt-1 text-sm text-slate-500">
+              เชื่อมต่อ Google Drive ในหน้าจัดการระบบ หรือส่งรูปเข้ากลุ่ม LINE เพื่อเริ่มสร้างอัลบั้มอัตโนมัติ
+            </p>
+            <Link
+              href="/admin"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800"
+            >
+              ไปหน้าจัดการระบบ
+            </Link>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {albumList.map((album, idx) => {
+              const countObj = Array.isArray(album.media_items)
+                ? album.media_items[0]
+                : album.media_items;
+              const itemCount =
+                countObj && typeof countObj === "object" && "count" in countObj
+                  ? Number(countObj.count)
+                  : 0;
+              const dateLabel = new Intl.DateTimeFormat("th-TH", {
+                timeZone: "Asia/Bangkok",
+                dateStyle: "medium",
+                timeStyle: "short",
+              }).format(new Date(album.created_at));
+
+              return (
+                <article
+                  key={album.id}
+                  className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition hover:shadow-md"
+                >
+                  <Link href={`/admin/albums/${album.id}`} className="block">
+                    <div className="aspect-video w-full overflow-hidden bg-slate-200">
+                      {album.cover_media_id ? (
+                        <img
+                          src={`/api/media/${album.cover_media_id}?thumb=1`}
+                          alt={album.title}
+                          fetchPriority={idx < 2 ? "high" : undefined}
+                          loading={idx >= 2 ? "lazy" : undefined}
+                          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-slate-400">
+                          <Images className="h-10 w-10" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-4">
+                      <h2 className="truncate text-base font-semibold text-slate-900">
+                        {album.title}
+                      </h2>
+                      <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                        <span>{dateLabel}</span>
+                        <span>{itemCount} รายการ</span>
+                      </div>
+                    </div>
+                  </Link>
+
+                  {album.is_share_enabled && album.share_token && (
+                    <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-4 py-2.5 text-xs">
+                      <span className="text-teal-700 font-medium">เปิดแชร์ลิงก์อยู่</span>
+                      <Link
+                        href={`/album/${album.share_token}`}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-teal-700"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        เปิดลิงก์แชร์
+                      </Link>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
       </main>
     </div>
   );
