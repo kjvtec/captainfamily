@@ -98,7 +98,7 @@ export async function replyNewAlbumMessage(params: {
               },
               {
                 type: "text",
-                text: "รูปและวิดีโอที่ส่งภายใน 10 นาทีนี้จะรวมอยู่ในอัลบั้มเดียวกันอัตโนมัติ",
+                text: "รูปและวิดีโอทั้งหมดที่ส่งในวันนี้จะรวมอยู่ในอัลบั้มเดียวกันอัตโนมัติ",
                 size: "xs",
                 color: "#64748B",
                 wrap: true,

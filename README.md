@@ -32,7 +32,7 @@
 - รองรับทั้ง `image` และ `video` โดยสตรีมจาก LINE Content API ขึ้น Google Drive โดยตรง
 - **PDF & Excel Silent Backup**: ไฟล์เอกสาร `.pdf`, `.xls`, `.xlsx`, `.xlsm`, `.csv` ที่ส่งในกลุ่มจะถูกเก็บแยกไว้ในโฟลเดอร์ `Family Line Photos/ไฟล์เอกสาร/<YYYY-MM-DD>/` บน Google Drive อัตโนมัติโดยไม่แจ้งเตือนในแชทและไม่ปนกับอัลบั้มรูป
 - **Slip / Receipt Filter**: ตรวจกรองสลิปโอนเงิน/ใบเสร็จรับเงินก่อนอัปโหลดด้วย [src/lib/media-filter.ts](src/lib/media-filter.ts) (ตรวจจับ QR มาตรฐาน Bank of Thailand e-Slip / PromptPay EMVCo ด้วย `jsqr` อัตโนมัติ และรองรับ AI Vision ผ่าน `GEMINI_API_KEY` เพิ่มเติมสำหรับสลิปที่ไม่มี QR) หากเป็นสลิปจะข้ามไม่สร้างอัลบั้มและไม่บันทึกลง Drive
-- **Time-Window Grouping**: เรียก PostgreSQL RPC `get_or_create_active_album` ([supabase/schema.sql](supabase/schema.sql)) ที่ใช้ `pg_advisory_xact_lock` เพื่อป้องกัน race condition เมื่อส่งหลายรูปพร้อมกัน — ไฟล์ที่ส่งห่างกันไม่เกิน `album_window_minutes` (ค่าเริ่มต้น 10 นาที) จะรวมเข้าอัลบั้มเดียวกันอัตโนมัติ
+- **Daily Grouping (1 วัน 1 อัลบั้ม)**: เรียก PostgreSQL RPC `get_or_create_active_album` ([supabase/schema.sql](supabase/schema.sql)) ที่ใช้ `pg_advisory_xact_lock` เพื่อป้องกัน race condition เมื่อส่งหลายรูปพร้อมกัน — รูปและวิดีโอทั้งหมดที่ส่งภายในวันเดียวกัน (เขตเวลา `Asia/Bangkok`) จะรวมเข้าอัลบั้มเดียวกันอัตโนมัติ (ตั้งชื่อเริ่มต้นตามวันที่ เช่น `อัลบั้ม 1 ธ.ค. 2569`)
 - ตอบกลับในแชท LINE **1 ครั้ง** ด้วย Flex Message + ลิงก์ `/album/[shareToken]` เมื่อเริ่มสร้างอัลบั้มใหม่
 - รองรับคำสั่งข้อความในกลุ่ม: `#ชื่อ <ชื่ออัลบั้มใหม่>` หรือ `#rename <ชื่ออัลบั้มใหม่>`
 

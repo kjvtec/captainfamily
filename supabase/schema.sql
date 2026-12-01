@@ -86,8 +86,8 @@ begin
   into v_album
   from public.albums a
   where a.line_group_id = p_group_id
-    and a.last_activity_at >= now() - make_interval(mins => greatest(p_window_minutes, 1))
-  order by a.last_activity_at desc
+    and (a.created_at at time zone 'Asia/Bangkok')::date = (now() at time zone 'Asia/Bangkok')::date
+  order by a.created_at desc
   limit 1;
 
   if found then
