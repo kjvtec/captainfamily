@@ -124,7 +124,11 @@ export async function POST(request: Request) {
           (m) => "isSelf" in m && Boolean((m as { isSelf?: boolean }).isSelf)
         )
       );
-      const isLinkCommand = /^#(?:link|ลิงก์)$/i.test(trimmedText);
+      const isLinkCommand =
+        /^#(?:link|ลิงก์)$/i.test(trimmedText) ||
+        /^(?:ขอดูรูป(?:วันน?ี้)?|ดูรูป(?:วันน?ี้)?|ขอลิงก์(?:อัลบั้ม)?(?:วันน?ี้)?|อัลบั้มวันน?ี้)$/i.test(
+          trimmedText
+        );
 
       if ((isBotMentioned || isLinkCommand) && event.replyToken) {
         try {
