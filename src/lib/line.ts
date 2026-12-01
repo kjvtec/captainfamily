@@ -66,6 +66,7 @@ export async function replyNewAlbumMessage(params: {
   replyToken: string;
   albumTitle: string;
   shareUrl: string;
+  headerText?: string;
 }) {
   const { messaging } = getLineClients();
   await messaging.replyMessage({
@@ -73,7 +74,7 @@ export async function replyNewAlbumMessage(params: {
     messages: [
       {
         type: "flex",
-        altText: `สร้างอัลบั้มใหม่: ${params.albumTitle} (${params.shareUrl})`,
+        altText: `${params.albumTitle} (${params.shareUrl})`,
         contents: {
           type: "bubble",
           size: "kilo",
@@ -84,7 +85,7 @@ export async function replyNewAlbumMessage(params: {
             contents: [
               {
                 type: "text",
-                text: "📸 บันทึกลง Google Drive แล้ว",
+                text: params.headerText || "📸 บันทึกลง Google Drive แล้ว",
                 weight: "bold",
                 size: "sm",
                 color: "#0F766E",

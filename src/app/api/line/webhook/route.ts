@@ -79,11 +79,12 @@ export async function POST(request: Request) {
 
     const msg = event.message;
 
-    // Optional command: `#ชื่อ ชื่ออัลบั้มใหม่` or `#rename ชื่ออัลบั้มใหม่`
+    // Text commands: `#ชื่อ <newTitle>` or `@Bot` mention to get today's album link
     if (msg.type === "text") {
-      const match = msg.text.trim().match(/^#(?:ชื่อ|rename)\s+(.+)$/i);
-      if (match) {
-        const newTitle = match[1].trim();
+      const trimmedText = msg.text.trim();
+      const renameMatch = trimmedText.match(/^#(?:ชื่อ|rename)\s+(.+)$/i);
+      if (renameMatch) {
+        const newTitle = renameMatch[1].trim();
         try {
           const supabase = getSupabaseAdmin();
           const { data: latestAlbum } = await supabase
@@ -114,6 +115,64 @@ export async function POST(request: Request) {
           }
         } catch (err) {
           console.error("[LINE Webhook] Error renaming album:", err);
+        }
+        continue;
+      }
+
+      const isBotMentioned = Boolean(
+        msg.mention?.mentionees?.some(
+          (m) => "isSelf" in m && Boolean((m as { isSelf?: boolean }).isSelf)
+        )
+      );
+      const isLinkCommand = /^#(?:link|ลิงก์)$/i.test(trimmedText);
+
+      if ((isBotMentioned || isLinkCommand) && event.replyToken) {
+        try {
+          const todayKey = getBangkokDateFolderName();
+          const supabase = getSupabaseAdmin();
+          const { data: recentAlbums } = await supabase
+            .from("albums")
+            .select("id, title, share_token, is_share_enabled, created_at")
+            .eq("line_group_id", groupId)
+            .order("created_at", { ascending: false })
+            .limit(10);
+
+          const todayAlbum = (recentAlbums || []).find(
+            (a) => getBangkokDateFolderName(new Date(a.created_at)) === todayKey
+          );
+
+          if (!todayAlbum) {
+            const { messaging } = getLineClients();
+            await messaging.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                {
+                  type: "text",
+                  text: "วันนี้ยังไม่มีรูปภาพหรือวิดีโอในอัลบั้มครับ ส่งรูปเข้ามาในกลุ่มได้เลย เดี๋ยวบอทสร้างอัลบั้มให้ทันที!",
+                },
+              ],
+            });
+          } else if (!todayAlbum.is_share_enabled || !todayAlbum.share_token) {
+            const { messaging } = getLineClients();
+            await messaging.replyMessage({
+              replyToken: event.replyToken,
+              messages: [
+                {
+                  type: "text",
+                  text: `อัลบั้ม "${todayAlbum.title}" ถูกปิดการแชร์ลิงก์ไว้ครับ`,
+                },
+              ],
+            });
+          } else {
+            await replyNewAlbumMessage({
+              replyToken: event.replyToken,
+              albumTitle: todayAlbum.title,
+              shareUrl: `${getAppUrl()}/album/${todayAlbum.share_token}`,
+              headerText: "📁 ลิงก์อัลบั้มของวันนี้",
+            });
+          }
+        } catch (err) {
+          console.error("[LINE Webhook] Error fetching today album link:", err);
         }
       }
       continue;
