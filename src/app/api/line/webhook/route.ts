@@ -231,12 +231,21 @@ export async function POST(request: Request) {
       const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
       const fileName = `${msg.type}_${timestamp}_${msg.id.slice(-6)}.${extension}`;
 
-      const uploaded = await uploadStreamToDrive({
-        folderId: album.driveFolderId,
-        fileName,
-        mimeType,
-        body: uploadBody,
-      });
+      let uploaded: { id: string; sizeBytes: number | null };
+      try {
+        uploaded = await uploadStreamToDrive({
+          folderId: album.driveFolderId,
+          fileName,
+          mimeType,
+          body: uploadBody,
+        });
+      } catch (uploadErr) {
+        if (album.isNew) {
+          const supabase = getSupabaseAdmin();
+          await supabase.from("albums").delete().eq("id", album.id);
+        }
+        throw uploadErr;
+      }
 
       await insertMediaItem({
         albumId: album.id,
@@ -259,6 +268,23 @@ export async function POST(request: Request) {
       }
     } catch (err) {
       console.error("[LINE Webhook] Error processing media event:", err);
+      const errMsg = err instanceof Error ? err.message : String(err);
+      if (errMsg.includes("invalid_grant") && event.replyToken) {
+        try {
+          const { messaging } = getLineClients();
+          await messaging.replyMessage({
+            replyToken: event.replyToken,
+            messages: [
+              {
+                type: "text",
+                text: `⚠️ การเชื่อมต่อ Google Drive หมดอายุ กรุณาเข้า ${getAppUrl()}/admin เพื่อกดเชื่อมต่อใหม่ครับ`,
+              },
+            ],
+          });
+        } catch {
+          // Ignore reply token reuse errors on multi-image batches
+        }
+      }
     }
   }
 
