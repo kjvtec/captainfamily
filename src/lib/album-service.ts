@@ -159,12 +159,32 @@ export async function insertMediaItem(params: {
     throw new Error(`Failed to insert media item: ${error?.message}`);
   }
 
-  // Set cover_media_id if album has none yet
+  // Set cover_media_id if album has none yet, or upgrade a video cover to an image cover
+  const { data: albumRow } = await supabase
+    .from("albums")
+    .select("cover_media_id")
+    .eq("id", params.albumId)
+    .single();
+
+  let shouldSetCover = !albumRow?.cover_media_id;
+  if (!shouldSetCover && params.mediaType === "image" && albumRow?.cover_media_id) {
+    const { data: currentCover } = await supabase
+      .from("media_items")
+      .select("media_type")
+      .eq("id", albumRow.cover_media_id)
+      .single();
+    if (currentCover?.media_type === "video") {
+      shouldSetCover = true;
+    }
+  }
+
   await supabase
     .from("albums")
-    .update({ cover_media_id: data.id, last_activity_at: new Date().toISOString() })
-    .eq("id", params.albumId)
-    .is("cover_media_id", null);
+    .update({
+      ...(shouldSetCover ? { cover_media_id: data.id } : {}),
+      last_activity_at: new Date().toISOString(),
+    })
+    .eq("id", params.albumId);
 
   return data as MediaRecord;
 }
